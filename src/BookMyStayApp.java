@@ -1,36 +1,23 @@
 /**
- * BookMyStayApp - UC9
+ * BookMyStayApp - UC10
  *
- * Use Case 9: Error Handling & Validation
+ * Use Case 10: Booking Cancellation & Inventory Rollback
  *
- * Demonstrates input validation and custom exception handling.
+ * Demonstrates safe cancellation of bookings with inventory rollback.
  *
  * Author: Harthika
  * Version: 1.0
  */
 import java.util.*;
 
-public class BookMyStayAppUC9 {
+public class BookMyStayAppUC10 {
 
-    // Custom Exception for invalid bookings
-    static class InvalidBookingException extends Exception {
-        public InvalidBookingException(String message) {
-            super(message);
-        }
-    }
-
-    // Reservation class
     static class Reservation {
-        private final String reservationId;
-        private final String guestName;
-        private final String roomType;
+        String reservationId;
+        String guestName;
+        String roomType;
 
-        public Reservation(String reservationId, String guestName, String roomType) throws InvalidBookingException {
-            if (guestName == null || guestName.isEmpty())
-                throw new InvalidBookingException("Guest name cannot be empty.");
-            if (!Arrays.asList("Single Room", "Double Room", "Suite Room").contains(roomType))
-                throw new InvalidBookingException("Invalid room type: " + roomType);
-
+        public Reservation(String reservationId, String guestName, String roomType) {
             this.reservationId = reservationId;
             this.guestName = guestName;
             this.roomType = roomType;
@@ -41,49 +28,85 @@ public class BookMyStayAppUC9 {
         }
     }
 
-    // BookingHistory to track confirmed reservations
+    static class Inventory {
+        private final Map<String, Integer> roomAvailability = new HashMap<>();
+        private final Stack<String> releasedRooms = new Stack<>();
+
+        public Inventory() {
+            roomAvailability.put("Single Room", 10);
+            roomAvailability.put("Double Room", 5);
+            roomAvailability.put("Suite Room", 2);
+        }
+
+        public boolean allocateRoom(String roomType) {
+            int available = roomAvailability.getOrDefault(roomType, 0);
+            if (available > 0) {
+                roomAvailability.put(roomType, available - 1);
+                releasedRooms.push(roomType);
+                return true;
+            }
+            return false;
+        }
+
+        public void rollbackLastAllocation() {
+            if (!releasedRooms.isEmpty()) {
+                String lastRoom = releasedRooms.pop();
+                roomAvailability.put(lastRoom, roomAvailability.get(lastRoom) + 1);
+                System.out.println("Rolled back: " + lastRoom + " inventory restored.");
+            } else {
+                System.out.println("No allocations to rollback.");
+            }
+        }
+
+        public void displayInventory() {
+            System.out.println("\n=== Current Inventory ===");
+            roomAvailability.forEach((k, v) -> System.out.println(k + ": " + v));
+        }
+    }
+
     static class BookingHistory {
         private final List<Reservation> confirmedBookings = new ArrayList<>();
 
-        public void addReservation(Reservation r) {
+        public void add(Reservation r) {
             confirmedBookings.add(r);
-            System.out.println("Reservation " + r.reservationId + " added to history.");
+            System.out.println("Reservation " + r.reservationId + " confirmed.");
         }
 
-        public void displayAllReservations() {
+        public void cancel(String reservationId) {
+            confirmedBookings.removeIf(r -> r.reservationId.equals(reservationId));
+            System.out.println("Reservation " + reservationId + " cancelled.");
+        }
+
+        public void display() {
             System.out.println("\n=== Booking History ===");
             if (confirmedBookings.isEmpty()) {
-                System.out.println("No bookings yet.");
-                return;
+                System.out.println("No active bookings.");
+            } else {
+                confirmedBookings.forEach(Reservation::display);
             }
-            confirmedBookings.forEach(Reservation::display);
         }
     }
 
     public static void main(String[] args) {
+        Inventory inventory = new Inventory();
         BookingHistory history = new BookingHistory();
 
-        try {
-            // Valid reservation
-            Reservation r1 = new Reservation("R001", "Alice", "Single Room");
-            history.addReservation(r1);
+        // Confirm some bookings
+        Reservation r1 = new Reservation("R001", "Alice", "Single Room");
+        if (inventory.allocateRoom(r1.roomType)) history.add(r1);
 
-            // Invalid reservation (invalid room type)
-            Reservation r2 = new Reservation("R002", "Bob", "Triple Room");
-            history.addReservation(r2);
-        } catch (InvalidBookingException e) {
-            System.err.println("Booking failed: " + e.getMessage());
-        }
+        Reservation r2 = new Reservation("R002", "Bob", "Suite Room");
+        if (inventory.allocateRoom(r2.roomType)) history.add(r2);
 
-        try {
-            // Invalid reservation (empty guest name)
-            Reservation r3 = new Reservation("R003", "", "Suite Room");
-            history.addReservation(r3);
-        } catch (InvalidBookingException e) {
-            System.err.println("Booking failed: " + e.getMessage());
-        }
+        inventory.displayInventory();
+        history.display();
 
-        // Display all successfully added reservations
-        history.displayAllReservations();
+        // Cancel a booking
+        System.out.println("\nCancelling reservation R002...");
+        history.cancel("R002");
+        inventory.rollbackLastAllocation();
+
+        inventory.displayInventory();
+        history.display();
     }
 }
