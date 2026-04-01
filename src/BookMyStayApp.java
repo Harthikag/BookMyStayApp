@@ -1,18 +1,18 @@
 /**
- * BookMyStayApp - UC7
+ * BookMyStayApp - UC8
  *
- * Use Case 7: Add-On Service Selection
+ * Use Case 8: Booking History & Reporting
  *
- * Demonstrates adding optional services to existing reservations.
+ * Demonstrates storing confirmed bookings and generating reports.
  *
  * Author: Harthika
  * Version: 1.0
  */
 import java.util.*;
 
-public class BookMyStayAppUC7 {
+public class BookMyStayAppUC8 {
 
-    // Reservation class with unique ID
+    // Reservation class
     static class Reservation {
         private final String reservationId;
         private final String guestName;
@@ -33,43 +33,31 @@ public class BookMyStayAppUC7 {
         }
     }
 
-    // Add-On Service class
-    static class AddOnService {
-        private final String serviceName;
-        private final double cost;
+    // BookingHistory to store confirmed reservations
+    static class BookingHistory {
+        private final List<Reservation> confirmedBookings = new ArrayList<>();
 
-        public AddOnService(String serviceName, double cost) {
-            this.serviceName = serviceName;
-            this.cost = cost;
+        public void addReservation(Reservation r) {
+            confirmedBookings.add(r);
+            System.out.println("Reservation " + r.getReservationId() + " added to history.");
         }
 
-        public double getCost() { return cost; }
-        public String getServiceName() { return serviceName; }
-    }
-
-    // Manager for services associated with reservations
-    static class AddOnServiceManager {
-        private final Map<String, List<AddOnService>> reservationServices = new HashMap<>();
-
-        public void addService(String reservationId, AddOnService service) {
-            reservationServices.computeIfAbsent(reservationId, k -> new ArrayList<>()).add(service);
-            System.out.println("Added " + service.getServiceName() + " to Reservation " + reservationId);
-        }
-
-        public double calculateTotalCost(String reservationId) {
-            return reservationServices.getOrDefault(reservationId, Collections.emptyList())
-                    .stream().mapToDouble(AddOnService::getCost).sum();
-        }
-
-        public void displayServices(String reservationId) {
-            List<AddOnService> services = reservationServices.get(reservationId);
-            if (services == null || services.isEmpty()) {
-                System.out.println("No add-on services for Reservation " + reservationId);
+        public void displayAllReservations() {
+            System.out.println("\n=== Booking History ===");
+            if (confirmedBookings.isEmpty()) {
+                System.out.println("No bookings yet.");
                 return;
             }
-            System.out.println("Add-On Services for Reservation " + reservationId + ":");
-            services.forEach(s -> System.out.println("- " + s.getServiceName() + " ($" + s.getCost() + ")"));
-            System.out.println("Total Add-On Cost: $" + calculateTotalCost(reservationId));
+            confirmedBookings.forEach(Reservation::display);
+        }
+
+        public void generateReport() {
+            System.out.println("\n=== Booking Report ===");
+            Map<String, Long> roomCount = new HashMap<>();
+            for (Reservation r : confirmedBookings) {
+                roomCount.put(r.getRoomType(), roomCount.getOrDefault(r.getRoomType(), 0L) + 1);
+            }
+            roomCount.forEach((room, count) -> System.out.println("Room Type: " + room + " | Bookings: " + count));
         }
     }
 
@@ -77,24 +65,19 @@ public class BookMyStayAppUC7 {
         // Sample reservations
         Reservation r1 = new Reservation("R001", "Alice", "Single Room");
         Reservation r2 = new Reservation("R002", "Bob", "Double Room");
+        Reservation r3 = new Reservation("R003", "Charlie", "Suite Room");
 
-        // Sample add-on services
-        AddOnService breakfast = new AddOnService("Breakfast", 15.0);
-        AddOnService spa = new AddOnService("Spa", 50.0);
-        AddOnService airport = new AddOnService("Airport Pickup", 30.0);
+        BookingHistory history = new BookingHistory();
 
-        AddOnServiceManager manager = new AddOnServiceManager();
+        // Confirm bookings and add to history
+        history.addReservation(r1);
+        history.addReservation(r2);
+        history.addReservation(r3);
 
-        // Attach services to reservations
-        manager.addService(r1.getReservationId(), breakfast);
-        manager.addService(r1.getReservationId(), spa);
-        manager.addService(r2.getReservationId(), airport);
+        // Display all reservations
+        history.displayAllReservations();
 
-        // Display reservation and services
-        r1.display();
-        manager.displayServices(r1.getReservationId());
-
-        r2.display();
-        manager.displayServices(r2.getReservationId());
+        // Generate summary report
+        history.generateReport();
     }
 }
