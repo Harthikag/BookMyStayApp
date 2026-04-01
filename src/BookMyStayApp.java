@@ -1,16 +1,14 @@
 /**
- * BookMyStayApp - UC10
+ * BookMyStayApp - UC11
  *
- * Use Case 10: Booking Cancellation & Inventory Rollback
- *
- * Demonstrates safe cancellation of bookings with inventory rollback.
+ * Use Case 11: Concurrent Booking Simulation (Thread Safety)
  *
  * Author: Harthika
  * Version: 1.0
  */
 import java.util.*;
 
-public class BookMyStayAppUC10 {
+public class BookMyStayAppUC11 {
 
     static class Reservation {
         String reservationId;
@@ -29,8 +27,7 @@ public class BookMyStayAppUC10 {
     }
 
     static class Inventory {
-        private final Map<String, Integer> roomAvailability = new HashMap<>();
-        private final Stack<String> releasedRooms = new Stack<>();
+        private final Map<String, Integer> roomAvailability = Collections.synchronizedMap(new HashMap<>());
 
         public Inventory() {
             roomAvailability.put("Single Room", 10);
@@ -38,24 +35,13 @@ public class BookMyStayAppUC10 {
             roomAvailability.put("Suite Room", 2);
         }
 
-        public boolean allocateRoom(String roomType) {
+        public synchronized boolean allocateRoom(String roomType) {
             int available = roomAvailability.getOrDefault(roomType, 0);
             if (available > 0) {
                 roomAvailability.put(roomType, available - 1);
-                releasedRooms.push(roomType);
                 return true;
             }
             return false;
-        }
-
-        public void rollbackLastAllocation() {
-            if (!releasedRooms.isEmpty()) {
-                String lastRoom = releasedRooms.pop();
-                roomAvailability.put(lastRoom, roomAvailability.get(lastRoom) + 1);
-                System.out.println("Rolled back: " + lastRoom + " inventory restored.");
-            } else {
-                System.out.println("No allocations to rollback.");
-            }
         }
 
         public void displayInventory() {
@@ -64,49 +50,42 @@ public class BookMyStayAppUC10 {
         }
     }
 
-    static class BookingHistory {
-        private final List<Reservation> confirmedBookings = new ArrayList<>();
+    static class BookingProcessor implements Runnable {
+        private final Reservation reservation;
+        private final Inventory inventory;
 
-        public void add(Reservation r) {
-            confirmedBookings.add(r);
-            System.out.println("Reservation " + r.reservationId + " confirmed.");
+        public BookingProcessor(Reservation reservation, Inventory inventory) {
+            this.reservation = reservation;
+            this.inventory = inventory;
         }
 
-        public void cancel(String reservationId) {
-            confirmedBookings.removeIf(r -> r.reservationId.equals(reservationId));
-            System.out.println("Reservation " + reservationId + " cancelled.");
-        }
-
-        public void display() {
-            System.out.println("\n=== Booking History ===");
-            if (confirmedBookings.isEmpty()) {
-                System.out.println("No active bookings.");
+        @Override
+        public void run() {
+            if (inventory.allocateRoom(reservation.roomType)) {
+                System.out.println("Reservation confirmed for " + reservation.guestName + " (" + reservation.roomType + ")");
             } else {
-                confirmedBookings.forEach(Reservation::display);
+                System.out.println("Failed to reserve " + reservation.roomType + " for " + reservation.guestName + ": Not available");
             }
         }
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws InterruptedException {
         Inventory inventory = new Inventory();
-        BookingHistory history = new BookingHistory();
 
-        // Confirm some bookings
-        Reservation r1 = new Reservation("R001", "Alice", "Single Room");
-        if (inventory.allocateRoom(r1.roomType)) history.add(r1);
+        // Simulate multiple guests booking concurrently
+        List<Thread> threads = new ArrayList<>();
+        threads.add(new Thread(new BookingProcessor(new Reservation("R001", "Alice", "Single Room"), inventory)));
+        threads.add(new Thread(new BookingProcessor(new Reservation("R002", "Bob", "Single Room"), inventory)));
+        threads.add(new Thread(new BookingProcessor(new Reservation("R003", "Charlie", "Suite Room"), inventory)));
+        threads.add(new Thread(new BookingProcessor(new Reservation("R004", "Diana", "Single Room"), inventory)));
+        threads.add(new Thread(new BookingProcessor(new Reservation("R005", "Eve", "Double Room"), inventory)));
 
-        Reservation r2 = new Reservation("R002", "Bob", "Suite Room");
-        if (inventory.allocateRoom(r2.roomType)) history.add(r2);
+        // Start all threads
+        threads.forEach(Thread::start);
 
-        inventory.displayInventory();
-        history.display();
-
-        // Cancel a booking
-        System.out.println("\nCancelling reservation R002...");
-        history.cancel("R002");
-        inventory.rollbackLastAllocation();
+        // Wait for all threads to finish
+        for (Thread t : threads) t.join();
 
         inventory.displayInventory();
-        history.display();
     }
 }
