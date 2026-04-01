@@ -1,16 +1,23 @@
 /**
- * BookMyStayApp - UC8
+ * BookMyStayApp - UC9
  *
- * Use Case 8: Booking History & Reporting
+ * Use Case 9: Error Handling & Validation
  *
- * Demonstrates storing confirmed bookings and generating reports.
+ * Demonstrates input validation and custom exception handling.
  *
  * Author: Harthika
  * Version: 1.0
  */
 import java.util.*;
 
-public class BookMyStayAppUC8 {
+public class BookMyStayAppUC9 {
+
+    // Custom Exception for invalid bookings
+    static class InvalidBookingException extends Exception {
+        public InvalidBookingException(String message) {
+            super(message);
+        }
+    }
 
     // Reservation class
     static class Reservation {
@@ -18,28 +25,29 @@ public class BookMyStayAppUC8 {
         private final String guestName;
         private final String roomType;
 
-        public Reservation(String reservationId, String guestName, String roomType) {
+        public Reservation(String reservationId, String guestName, String roomType) throws InvalidBookingException {
+            if (guestName == null || guestName.isEmpty())
+                throw new InvalidBookingException("Guest name cannot be empty.");
+            if (!Arrays.asList("Single Room", "Double Room", "Suite Room").contains(roomType))
+                throw new InvalidBookingException("Invalid room type: " + roomType);
+
             this.reservationId = reservationId;
             this.guestName = guestName;
             this.roomType = roomType;
         }
-
-        public String getReservationId() { return reservationId; }
-        public String getGuestName() { return guestName; }
-        public String getRoomType() { return roomType; }
 
         public void display() {
             System.out.println("ReservationID: " + reservationId + " | Guest: " + guestName + " | Room: " + roomType);
         }
     }
 
-    // BookingHistory to store confirmed reservations
+    // BookingHistory to track confirmed reservations
     static class BookingHistory {
         private final List<Reservation> confirmedBookings = new ArrayList<>();
 
         public void addReservation(Reservation r) {
             confirmedBookings.add(r);
-            System.out.println("Reservation " + r.getReservationId() + " added to history.");
+            System.out.println("Reservation " + r.reservationId + " added to history.");
         }
 
         public void displayAllReservations() {
@@ -50,34 +58,32 @@ public class BookMyStayAppUC8 {
             }
             confirmedBookings.forEach(Reservation::display);
         }
-
-        public void generateReport() {
-            System.out.println("\n=== Booking Report ===");
-            Map<String, Long> roomCount = new HashMap<>();
-            for (Reservation r : confirmedBookings) {
-                roomCount.put(r.getRoomType(), roomCount.getOrDefault(r.getRoomType(), 0L) + 1);
-            }
-            roomCount.forEach((room, count) -> System.out.println("Room Type: " + room + " | Bookings: " + count));
-        }
     }
 
     public static void main(String[] args) {
-        // Sample reservations
-        Reservation r1 = new Reservation("R001", "Alice", "Single Room");
-        Reservation r2 = new Reservation("R002", "Bob", "Double Room");
-        Reservation r3 = new Reservation("R003", "Charlie", "Suite Room");
-
         BookingHistory history = new BookingHistory();
 
-        // Confirm bookings and add to history
-        history.addReservation(r1);
-        history.addReservation(r2);
-        history.addReservation(r3);
+        try {
+            // Valid reservation
+            Reservation r1 = new Reservation("R001", "Alice", "Single Room");
+            history.addReservation(r1);
 
-        // Display all reservations
+            // Invalid reservation (invalid room type)
+            Reservation r2 = new Reservation("R002", "Bob", "Triple Room");
+            history.addReservation(r2);
+        } catch (InvalidBookingException e) {
+            System.err.println("Booking failed: " + e.getMessage());
+        }
+
+        try {
+            // Invalid reservation (empty guest name)
+            Reservation r3 = new Reservation("R003", "", "Suite Room");
+            history.addReservation(r3);
+        } catch (InvalidBookingException e) {
+            System.err.println("Booking failed: " + e.getMessage());
+        }
+
+        // Display all successfully added reservations
         history.displayAllReservations();
-
-        // Generate summary report
-        history.generateReport();
     }
 }
