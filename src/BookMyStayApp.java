@@ -1,10 +1,9 @@
 /**
- * BookMyStayApp - UC3
+ * BookMyStayApp - UC4
  *
- * Use Case 3: Centralized Room Inventory Management
+ * Use Case 4: Room Search & Availability Check
  *
- * Demonstrates centralized inventory using HashMap for room availability.
- * Replaces scattered availability variables from UC2.
+ * Demonstrates safe read-only access to the centralized room inventory.
  *
  * Author: Harthika
  * Version: 1.0
@@ -12,7 +11,7 @@
 import java.util.HashMap;
 import java.util.Map;
 
-public class BookMyStayAppUC3 {
+public class BookMyStayAppUC4 {
 
     // Abstract Room class
     abstract static class Room {
@@ -60,14 +59,33 @@ public class BookMyStayAppUC3 {
             return inventory.getOrDefault(roomType, 0);
         }
 
-        public void updateAvailability(String roomType, int count) {
-            inventory.put(roomType, count);
+        public void displayInventory() {
+            System.out.println("=== Room Inventory Snapshot ===");
+            inventory.forEach((roomType, count) -> System.out.println(roomType + " available: " + count));
+            System.out.println("===============================");
+        }
+    }
+
+    // Search Service (read-only)
+    static class SearchService {
+        private final RoomInventory inventory;
+        private final Room[] rooms;
+
+        public SearchService(RoomInventory inventory, Room[] rooms) {
+            this.inventory = inventory;
+            this.rooms = rooms;
         }
 
-        public void displayInventory() {
-            System.out.println("=== Room Inventory ===");
-            inventory.forEach((roomType, count) -> System.out.println(roomType + " available: " + count));
-            System.out.println("=====================");
+        public void searchAvailableRooms() {
+            System.out.println("=== Available Rooms ===");
+            for (Room room : rooms) {
+                int available = inventory.getAvailability(room.name);
+                if (available > 0) {
+                    room.displayInfo();
+                    System.out.println("Available: " + available);
+                    System.out.println("-------------------------");
+                }
+            }
         }
     }
 
@@ -81,17 +99,11 @@ public class BookMyStayAppUC3 {
 
         RoomInventory inventory = new RoomInventory();
         inventory.registerRoom("Single Room", 5);
-        inventory.registerRoom("Double Room", 3);
+        inventory.registerRoom("Double Room", 0); // unavailable
         inventory.registerRoom("Suite Room", 2);
 
-        System.out.println("=== BookMyStayApp - Room Details ===");
-        for (Room room : rooms) {
-            room.displayInfo();
-            System.out.println("Available: " + inventory.getAvailability(room.name));
-            System.out.println("-------------------------");
-        }
-
-        System.out.println("=== Full Inventory Snapshot ===");
-        inventory.displayInventory();
+        // Run search
+        SearchService search = new SearchService(inventory, rooms);
+        search.searchAvailableRooms();
     }
-}git add .
+}
